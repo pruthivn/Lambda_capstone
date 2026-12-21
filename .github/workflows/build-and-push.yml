@@ -197,7 +197,22 @@ jobs:
         if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         run: |
           LOCAL_IMG="${PROJECT_NAME}-${TARGET_ENV}-${{ matrix.service }}:${{ steps.meta.outputs.image_tag }}"
-          ECR_REPO="${{ steps.login-ecr.outputs.registry }}/${PROJECT_NAME}-${TARGET_ENV}-${{ matrix.service }}"
+          REPO_NAME="${PROJECT_NAME}-${TARGET_ENV}-${{ matrix.service }}"
+          ECR_REPO="${{ steps.login-ecr.outputs.registry }}/${REPO_NAME}"
+
+          # Wait up to 4 minutes if Terraform is still creating the ECR repository on initial deploy
+          for ATTEMPT in $(seq 1 12); do
+            if aws ecr describe-repositories --repository-names "${REPO_NAME}" >/dev/null 2>&1; then
+              break
+            fi
+            if [ "${ATTEMPT}" -eq 12 ]; then
+              echo "ECR repository ${REPO_NAME} does not exist yet."
+              exit 1
+            fi
+            echo "Waiting for ECR repository ${REPO_NAME} (${ATTEMPT}/12)..."
+            sleep 20
+          done
+
           docker tag "${LOCAL_IMG}" "${ECR_REPO}:${{ steps.meta.outputs.image_tag }}"
           docker push "${ECR_REPO}:${{ steps.meta.outputs.image_tag }}"
           if [ "${TARGET_ENV}" = "dev" ]; then
