@@ -96,16 +96,33 @@ jobs:
             echo "::warning::SONAR_TOKEN secret is not set; skipping SonarQube scan."
           fi
 
-      - name: Configure optional SonarCloud organization
-        if: steps.check_sonar.outputs.enabled == 'true' && vars.SONAR_ORGANIZATION != ''
-        run: echo "sonar.organization=${{ vars.SONAR_ORGANIZATION }}" >> sonar-project.properties
+      - name: Configure optional SonarQube properties
+        if: steps.check_sonar.outputs.enabled == 'true'
+        run: |
+          if [ -n "${{ vars.SONAR_ORGANIZATION }}" ]; then
+            echo "sonar.organization=${{ vars.SONAR_ORGANIZATION }}" >> sonar-project.properties
+          fi
+          if [ -n "${{ vars.SONAR_PROJECT_KEY }}" ]; then
+            sed -i "s|^sonar.projectKey=.*|sonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}|" sonar-project.properties
+          fi
 
       - name: Run SonarQube Scan
+        id: sonar_scan
         if: steps.check_sonar.outputs.enabled == 'true'
+        continue-on-error: ${{ vars.SONAR_STRICT != 'true' }}
         uses: SonarSource/sonarqube-scan-action@v9
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL || vars.SONAR_HOST_URL || 'https://sonarcloud.io' }}
+
+      - name: Report SonarQube status
+        if: steps.check_sonar.outputs.enabled == 'true' && steps.sonar_scan.outcome == 'failure'
+        run: |
+          echo "::warning::SonarQube scan exited with an error (check SONAR_HOST_URL, SONAR_ORGANIZATION, and project key in SonarQube/SonarCloud). Continuing deployment because SONAR_STRICT is not set to 'true'."
+          {
+            echo "### SonarQube Scan Warning"
+            echo "SonarQube scan failed (exit code non-zero). Configure \`SONAR_HOST_URL\` (if self-hosted) or \`SONAR_ORGANIZATION\` + matching project in SonarQube Cloud, or set \`SONAR_STRICT=true\` to enforce failure."
+          } >> "$GITHUB_STEP_SUMMARY"
 
   build-and-push:
     name: Docker Build, Trivy Scan & ECR Push (${{ matrix.service }})

@@ -141,6 +141,12 @@ resource "aws_iam_role" "github_actions" {
 }
 
 data "aws_iam_policy_document" "github_actions_permissions" {
+  #checkov:skip=CKV_AWS_108:Bootstrap CI/CD role requires scoped project resource provisioning permissions.
+  #checkov:skip=CKV_AWS_110:Bootstrap CI/CD role PassRole is restricted by resource prefix and iam:PassedToService.
+  #checkov:skip=CKV_AWS_288:Bootstrap CI/CD role manages ECR/Lambda/VPC provisioning across the project.
+  #checkov:skip=CKV_AWS_289:Bootstrap CI/CD role IAM permissions are scoped to project-prefixed roles.
+  #checkov:skip=CKV_AWS_290:Bootstrap CI/CD role requires write access for Terraform provisioning.
+  #checkov:skip=CKV_AWS_355:Bootstrap CI/CD role requires Resource:* for ecr:GetAuthorizationToken and VPC/CloudWatch APIs.
   count = var.github_repository != "" ? 1 : 0
 
   statement {

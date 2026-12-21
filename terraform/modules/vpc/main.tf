@@ -22,6 +22,10 @@ resource "aws_vpc" "this" {
   }
 }
 
+resource "aws_default_security_group" "default" {
+  vpc_id = aws_vpc.this.id
+}
+
 resource "aws_internet_gateway" "this" {
   vpc_id = aws_vpc.this.id
 
@@ -155,6 +159,7 @@ resource "aws_vpc_security_group_egress_rule" "lambda_https_vpc" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "lambda_https_nat" {
+  #checkov:skip=CKV_AWS_382:Optional NAT Gateway HTTPS (443) egress rule is disabled by default (enable_nat_gateway = false).
   count = var.enable_nat_gateway ? 1 : 0
 
   security_group_id = aws_security_group.lambda.id

@@ -1,5 +1,3 @@
-directory:
-  - terraform
 framework:
   - terraform
 compact: true
@@ -7,6 +5,7 @@ quiet: true
 skip-check:
   # Capstone cost & scope tradeoffs (documented architectural decisions)
   - CKV_AWS_18   # S3 access logging bucket not provisioned for single-account capstone state bucket
+  - CKV_AWS_45   # Non-secret Lambda config env vars only (ENVIRONMENT, SERVICE_NAME, POWERTOOLS_*)
   - CKV_AWS_144  # S3 cross-region replication not required for capstone remote state
   - CKV_AWS_145  # Using SSE-S3 (AES256) with bucket key instead of customer-managed KMS key
   - CKV2_AWS_61  # S3 lifecycle configuration not needed on versioned Terraform state bucket
@@ -16,6 +15,7 @@ skip-check:
   - CKV_AWS_338  # Log retention set per environment (14/30/90 days) rather than 365+ days
   - CKV_AWS_115  # Lambda reserved concurrency left unreserved for Free Tier account limits
   - CKV_AWS_116  # Synchronous API Gateway Lambdas do not require an async DLQ
+  - CKV_AWS_117  # Checkov static parser does not always resolve dynamic vpc_config; attach_lambda_to_vpc defaults true
   - CKV_AWS_173  # Non-secret Lambda env vars do not require KMS CMK encryption
   - CKV_AWS_272  # AWS Signer code signing applies to ZIP packages, not container images
   - CKV_AWS_59   # Public Hello World webpage and /health endpoint intentionally allow unauthenticated GET
