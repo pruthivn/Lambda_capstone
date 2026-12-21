@@ -111,7 +111,7 @@ jobs:
       - name: Report Trivy IaC findings on failure
         if: failure() && steps.trivy_iac.outcome == 'failure'
         run: |
-          python3 -c '
+          python3 - <<'EOF'
           import json, pathlib
           p = pathlib.Path("trivy-iac.json")
           if not p.exists():
@@ -121,8 +121,8 @@ jobs:
               for res in data.get("Results", []):
                   for m in res.get("Misconfigurations", []):
                       if m.get("Status") == "FAIL":
-                          print(f"::error::{m.get(\"ID\")} [{m.get(\"Severity\")}] in {res.get(\"Target\")}: {m.get(\"Title\")}")
-          '
+                          print(f"::error::{m.get('ID')} [{m.get('Severity')}] in {res.get('Target')}: {m.get('Title')}")
+          EOF
 
       - name: Run Checkov IaC security scan
         id: checkov_iac
@@ -137,18 +137,19 @@ jobs:
       - name: Report Checkov findings on failure
         if: failure() && steps.checkov_iac.outcome == 'failure'
         run: |
-          python3 -c '
+          python3 - <<'EOF'
           import json, pathlib
-          p = pathlib.Path("checkov-results.json")
-          if not p.exists():
-              print("::error::checkov-results.json not generated")
+          candidates = [pathlib.Path("checkov-results.json")] + list(pathlib.Path(".").rglob("*results_json.json"))
+          found = [c for c in candidates if c.is_file()]
+          if not found:
+              print("::error::checkov json report not generated")
           else:
-              data = json.loads(p.read_text())
+              data = json.loads(found[0].read_text())
               blocks = data if isinstance(data, list) else [data]
               for b in blocks:
                   for f in b.get("results", {}).get("failed_checks", []):
-                      print(f"::error::{f.get(\"check_id\")} in {f.get(\"file_path\")}: {f.get(\"check_name\")} ({f.get(\"resource\")})")
-          '
+                      print(f"::error::{f.get('check_id')} in {f.get('file_path')}: {f.get('check_name')} ({f.get('resource')})")
+          EOF
 
   plan:
     name: Terraform Plan (${{ inputs.workspace || vars.TF_WORKSPACE || 'dev' }})
