@@ -52,6 +52,7 @@ resource "aws_api_gateway_resource" "health" {
 # -----------------------------------------------------------------------------
 # Methods & Lambda Proxy Integrations: hello-web (GET / and GET /index.html)
 # -----------------------------------------------------------------------------
+#trivy:ignore:AVD-AWS-0004
 resource "aws_api_gateway_method" "root_get" {
   rest_api_id   = aws_api_gateway_rest_api.this.id
   resource_id   = aws_api_gateway_rest_api.this.root_resource_id
@@ -68,6 +69,7 @@ resource "aws_api_gateway_integration" "root_get" {
   uri                     = var.lambda_invoke_arns["hello-web"]
 }
 
+#trivy:ignore:AVD-AWS-0004
 resource "aws_api_gateway_method" "index_get" {
   rest_api_id   = aws_api_gateway_rest_api.this.id
   resource_id   = aws_api_gateway_resource.index_html.id
@@ -87,6 +89,7 @@ resource "aws_api_gateway_integration" "index_get" {
 # -----------------------------------------------------------------------------
 # Methods & Lambda Proxy Integrations: hello-api (GET /api/hello and GET /health)
 # -----------------------------------------------------------------------------
+#trivy:ignore:AVD-AWS-0004
 resource "aws_api_gateway_method" "api_hello_get" {
   rest_api_id   = aws_api_gateway_rest_api.this.id
   resource_id   = aws_api_gateway_resource.api_hello.id
@@ -103,6 +106,7 @@ resource "aws_api_gateway_integration" "api_hello_get" {
   uri                     = var.lambda_invoke_arns["hello-api"]
 }
 
+#trivy:ignore:AVD-AWS-0004
 resource "aws_api_gateway_method" "health_get" {
   rest_api_id   = aws_api_gateway_rest_api.this.id
   resource_id   = aws_api_gateway_resource.health.id

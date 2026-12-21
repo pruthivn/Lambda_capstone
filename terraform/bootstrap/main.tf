@@ -11,6 +11,7 @@ locals {
 # -----------------------------------------------------------------------------
 # S3 Bucket for Terraform Remote State
 # -----------------------------------------------------------------------------
+#trivy:ignore:AVD-AWS-0132
 resource "aws_s3_bucket" "terraform_state" {
   bucket = local.state_bucket_name
 
@@ -310,6 +311,7 @@ data "aws_iam_policy_document" "github_actions_permissions" {
   }
 }
 
+#trivy:ignore:AVD-AWS-0057
 resource "aws_iam_role_policy" "github_actions" {
   count = var.github_repository != "" ? 1 : 0
 

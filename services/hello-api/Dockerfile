@@ -20,7 +20,7 @@ LABEL org.opencontainers.image.title="hello-api" \
 COPY --from=builder /build/deps ${LAMBDA_TASK_ROOT}/
 COPY app.py ${LAMBDA_TASK_ROOT}/
 
-RUN python3 -m pip install --no-cache-dir --upgrade pip && \
+RUN python3 -m pip install --no-cache-dir --upgrade pip setuptools wheel && \
     chmod -R a+rX ${LAMBDA_TASK_ROOT}
 
 CMD ["app.lambda_handler"]
