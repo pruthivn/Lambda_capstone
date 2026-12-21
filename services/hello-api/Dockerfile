@@ -6,17 +6,16 @@ FROM public.ecr.aws/lambda/python:3.12 AS builder
 WORKDIR /build
 COPY requirements.txt .
 
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt --target /build/deps && \
-    find /build/deps -type d -name "__pycache__" -prune -exec rm -rf {} + && \
-    find /build/deps -type f -name "*.pyc" -delete
+RUN python3 -m pip install --no-cache-dir --upgrade pip && \
+    python3 -m pip install --no-cache-dir --no-compile -r requirements.txt --target /build/deps && \
+    python3 -c "import pathlib, shutil; [shutil.rmtree(p) for p in pathlib.Path('/build/deps').rglob('__pycache__')]"
 
 # Stage 2: Minimal AWS Lambda Python 3.12 runtime image
 FROM public.ecr.aws/lambda/python:3.12
 
 LABEL org.opencontainers.image.title="hello-api" \
       org.opencontainers.image.description="Hello World JSON API microservice on AWS Lambda" \
-      org.opencontainers.image.source="https://github.com/example/lambda-capstone"
+      org.opencontainers.image.source="https://github.com/pruthivn/Lambda_capstone"
 
 COPY --from=builder /build/deps ${LAMBDA_TASK_ROOT}/
 COPY app.py ${LAMBDA_TASK_ROOT}/

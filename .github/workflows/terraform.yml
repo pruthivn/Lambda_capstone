@@ -83,14 +83,14 @@ jobs:
       - name: Setup TFLint
         uses: terraform-linters/setup-tflint@v6.3.2
         with:
-          tflint_version: v0.54.0
+          tflint_version: latest
 
       - name: Run TFLint
         working-directory: terraform
         run: |
           CONFIG_PATH="${GITHUB_WORKSPACE}/.tflint.hcl"
           tflint --init --config="${CONFIG_PATH}"
-          tflint --recursive --config="${CONFIG_PATH}"
+          tflint --recursive --format=compact --config="${CONFIG_PATH}"
 
       - name: Run Trivy IaC security scan
         uses: aquasecurity/trivy-action@v0.36.0
