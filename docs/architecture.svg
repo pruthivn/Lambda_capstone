@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760" font-family="Segoe UI, -apple-system, BlinkMacSystemFont, Roboto, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#475569" />
+    </marker>
+    <marker id="arrow-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#0284c7" />
+    </marker>
+    <marker id="arrow-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed" />
+    </marker>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669" />
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="760" fill="#f8fafc" rx="12" />
+  <text x="600" y="36" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">AWS Lambda Container Deployment — Architecture Overview</text>
+  <text x="600" y="58" text-anchor="middle" font-size="13" fill="#475569">Multi-Environment Terraform (dev / staging / prod) · API Gateway · VPC PrivateLink · ECR · CloudWatch &amp; X-Ray · GitHub Actions OIDC</text>
+
+  <!-- Client -->
+  <rect x="36" y="250" width="130" height="86" rx="10" fill="#ffffff" stroke="#334155" stroke-width="2" />
+  <text x="101" y="286" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Client / Browser</text>
+  <text x="101" y="306" text-anchor="middle" font-size="11" fill="#475569">HTTPS Requests</text>
+  <text x="101" y="322" text-anchor="middle" font-size="11" fill="#475569">GET /, /api/hello</text>
+
+  <!-- API Gateway -->
+  <rect x="215" y="218" width="185" height="150" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="2" />
+  <text x="307" y="244" text-anchor="middle" font-size="14" font-weight="700" fill="#1e3a8a">Amazon API Gateway</text>
+  <text x="307" y="263" text-anchor="middle" font-size="11" fill="#1d4ed8">REST API (Regional)</text>
+  <rect x="230" y="276" width="155" height="24" rx="5" fill="#ffffff" stroke="#93c5fd" />
+  <text x="307" y="292" text-anchor="middle" font-size="11" fill="#0f172a">GET / , /index.html</text>
+  <rect x="230" y="306" width="155" height="24" rx="5" fill="#ffffff" stroke="#93c5fd" />
+  <text x="307" y="322" text-anchor="middle" font-size="11" fill="#0f172a">GET /api/hello , /health</text>
+  <text x="307" y="352" text-anchor="middle" font-size="10.5" fill="#475569">X-Ray Active · Throttling · JSON Logs</text>
+
+  <!-- VPC Container -->
+  <rect x="445" y="92" width="465" height="430" rx="12" fill="#f0fdf4" stroke="#16a34a" stroke-width="2" stroke-dasharray="8 4" />
+  <text x="465" y="118" font-size="14" font-weight="700" fill="#14532d">Amazon VPC (2 Availability Zones · Flow Logs Enabled)</text>
+
+  <!-- Public Subnets -->
+  <rect x="465" y="134" width="425" height="72" rx="8" fill="#dcfce7" stroke="#22c55e" stroke-width="1.5" />
+  <text x="480" y="155" font-size="12" font-weight="700" fill="#166534">Public Subnets (AZ-a &amp; AZ-b)</text>
+  <text x="480" y="174" font-size="11" fill="#14532d">Internet Gateway (IGW) · Public Route Table · Optional NAT Gateway</text>
+  <text x="480" y="191" font-size="10.5" fill="#475569">CIDRs: 10.x.1.0/24, 10.x.2.0/24</text>
+
+  <!-- Private Subnets -->
+  <rect x="465" y="220" width="425" height="284" rx="8" fill="#ffffff" stroke="#15803d" stroke-width="1.5" />
+  <text x="480" y="242" font-size="12" font-weight="700" fill="#14532d">Private Subnets (AZ-a &amp; AZ-b · CIDRs: 10.x.11.0/24, 10.x.12.0/24)</text>
+
+  <!-- Lambda SG Box -->
+  <rect x="480" y="254" width="245" height="232" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5" />
+  <text x="602" y="274" text-anchor="middle" font-size="11.5" font-weight="700" fill="#9a3412">Lambda Security Group (Egress 443 to VPC)</text>
+
+  <!-- hello-web Lambda -->
+  <rect x="495" y="286" width="215" height="84" rx="8" fill="#ffffff" stroke="#f97316" stroke-width="2" />
+  <text x="602" y="307" text-anchor="middle" font-size="13" font-weight="700" fill="#9a3412">Lambda: hello-web</text>
+  <text x="602" y="325" text-anchor="middle" font-size="11" fill="#475569">Python 3.12 Container · 256-512 MB</text>
+  <text x="602" y="341" text-anchor="middle" font-size="11" fill="#475569">Serves "Hello World" Webpage</text>
+  <text x="602" y="357" text-anchor="middle" font-size="10.5" fill="#c2410c">Powertools + X-Ray Active Tracing</text>
+
+  <!-- hello-api Lambda -->
+  <rect x="495" y="384" width="215" height="84" rx="8" fill="#ffffff" stroke="#f97316" stroke-width="2" />
+  <text x="602" y="405" text-anchor="middle" font-size="13" font-weight="700" fill="#9a3412">Lambda: hello-api</text>
+  <text x="602" y="423" text-anchor="middle" font-size="11" fill="#475569">Python 3.12 Container · 256-512 MB</text>
+  <text x="602" y="439" text-anchor="middle" font-size="11" fill="#475569">JSON API (/api/hello &amp; /health)</text>
+  <text x="602" y="455" text-anchor="middle" font-size="10.5" fill="#c2410c">Powertools + X-Ray Active Tracing</text>
+
+  <!-- PrivateLink X-Ray Endpoint -->
+  <rect x="740" y="286" width="136" height="182" rx="8" fill="#faf5ff" stroke="#7c3aed" stroke-width="1.5" />
+  <text x="808" y="314" text-anchor="middle" font-size="12" font-weight="700" fill="#5b21b6">Interface VPC</text>
+  <text x="808" y="330" text-anchor="middle" font-size="12" font-weight="700" fill="#5b21b6">Endpoint</text>
+  <text x="808" y="354" text-anchor="middle" font-size="10.5" fill="#6d28d9">AWS PrivateLink</text>
+  <text x="808" y="372" text-anchor="middle" font-size="10" fill="#475569">com.amazonaws.</text>
+  <text x="808" y="386" text-anchor="middle" font-size="10" fill="#475569">&lt;region&gt;.xray</text>
+  <rect x="752" y="404" width="112" height="44" rx="6" fill="#ffffff" stroke="#c4b5fd" />
+  <text x="808" y="423" text-anchor="middle" font-size="10" font-weight="600" fill="#4c1d95">VPCE Security Group</text>
+  <text x="808" y="438" text-anchor="middle" font-size="10" fill="#475569">TCP 443 from Lambda SG</text>
+
+  <!-- Right Column: ECR, IAM, Observability -->
+  <!-- Amazon ECR -->
+  <rect x="945" y="92" width="220" height="122" rx="10" fill="#fffbeb" stroke="#d97706" stroke-width="2" />
+  <text x="1055" y="118" text-anchor="middle" font-size="14" font-weight="700" fill="#92400e">Amazon ECR</text>
+  <text x="1055" y="138" text-anchor="middle" font-size="11" fill="#475569">Per-Service Repositories</text>
+  <text x="1055" y="156" text-anchor="middle" font-size="11" fill="#475569">hello-web · hello-api</text>
+  <text x="1055" y="176" text-anchor="middle" font-size="10.5" fill="#b45309">Scan on Push · AES256 · Lifecycle</text>
+  <text x="1055" y="194" text-anchor="middle" font-size="10.5" fill="#b45309">Immutable SHA Tags (staging/prod)</text>
+
+  <!-- AWS X-Ray -->
+  <rect x="945" y="232" width="220" height="114" rx="10" fill="#f5f3ff" stroke="#7c3aed" stroke-width="2" />
+  <text x="1055" y="258" text-anchor="middle" font-size="14" font-weight="700" fill="#4c1d95">AWS X-Ray</text>
+  <text x="1055" y="278" text-anchor="middle" font-size="11" fill="#475569">End-to-End Distributed Tracing</text>
+  <text x="1055" y="296" text-anchor="middle" font-size="11" fill="#475569">API Gateway -&gt; Lambda Segments</text>
+  <text x="1055" y="314" text-anchor="middle" font-size="11" fill="#475569">Annotations &amp; Service Map</text>
+  <text x="1055" y="332" text-anchor="middle" font-size="10.5" fill="#6d28d9">Trace-Log Correlation via ID</text>
+
+  <!-- Amazon CloudWatch + SNS -->
+  <rect x="945" y="364" width="220" height="158" rx="10" fill="#fef2f2" stroke="#dc2626" stroke-width="2" />
+  <text x="1055" y="390" text-anchor="middle" font-size="14" font-weight="700" fill="#991b1b">CloudWatch &amp; SNS</text>
+  <text x="1055" y="410" text-anchor="middle" font-size="11" fill="#475569">Structured JSON Logs (Retention Set)</text>
+  <text x="1055" y="428" text-anchor="middle" font-size="11" fill="#475569">EMF Custom Metrics &amp; Dashboard</text>
+  <text x="1055" y="446" text-anchor="middle" font-size="11" fill="#475569">Alarms: Error %, P99, Throttles, 5XX</text>
+  <text x="1055" y="464" text-anchor="middle" font-size="11" fill="#475569">Composite Service Health Alarm</text>
+  <text x="1055" y="484" text-anchor="middle" font-size="10.5" fill="#b91c1c">Encrypted SNS Topic Alerts</text>
+  <text x="1055" y="502" text-anchor="middle" font-size="10.5" fill="#b91c1c">Per-Function Scoped IAM Roles</text>
+
+  <!-- Bottom Band: CI/CD & Terraform State Management -->
+  <rect x="36" y="555" width="1129" height="175" rx="12" fill="#ffffff" stroke="#cbd5e1" stroke-width="2" />
+  <text x="56" y="582" font-size="14" font-weight="700" fill="#0f172a">CI/CD Automation &amp; Terraform Remote State Management</text>
+
+  <rect x="56" y="598" width="250" height="114" rx="8" fill="#f1f5f9" stroke="#64748b" />
+  <text x="181" y="622" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">GitHub Actions (OIDC)</text>
+  <text x="181" y="644" text-anchor="middle" font-size="11" fill="#334155">1. terraform.yml (fmt, tflint, trivy, plan, apply)</text>
+  <text x="181" y="663" text-anchor="middle" font-size="11" fill="#334155">2. build-and-push.yml (pytest, ruff, Docker, Trivy)</text>
+  <text x="181" y="682" text-anchor="middle" font-size="11" fill="#334155">3. update-lambda.yml (deploy &amp; smoke test)</text>
+  <text x="181" y="700" text-anchor="middle" font-size="10.5" fill="#0284c7">Short-lived OIDC Federation Tokens</text>
+
+  <rect x="346" y="598" width="245" height="114" rx="8" fill="#ecfeff" stroke="#0891b2" />
+  <text x="468" y="622" text-anchor="middle" font-size="13" font-weight="700" fill="#164e63">Terraform Workspaces</text>
+  <text x="468" y="644" text-anchor="middle" font-size="11" fill="#334155">dev · staging · prod</text>
+  <text x="468" y="663" text-anchor="middle" font-size="11" fill="#334155">Isolated State Paths &amp; CIDR Blocks</text>
+  <text x="468" y="682" text-anchor="middle" font-size="11" fill="#334155">Modular IaC: vpc, ecr, iam, lambda,</text>
+  <text x="468" y="699" text-anchor="middle" font-size="11" fill="#334155">api_gateway, monitoring</text>
+
+  <rect x="631" y="598" width="245" height="114" rx="8" fill="#f0fdf4" stroke="#16a34a" />
+  <text x="753" y="622" text-anchor="middle" font-size="13" font-weight="700" fill="#14532d">Amazon S3 State Bucket</text>
+  <text x="753" y="644" text-anchor="middle" font-size="11" fill="#334155">Versioning Enabled</text>
+  <text x="753" y="663" text-anchor="middle" font-size="11" fill="#334155">AES256 Server-Side Encryption</text>
+  <text x="753" y="682" text-anchor="middle" font-size="11" fill="#334155">Public Access Blocked</text>
+  <text x="753" y="700" text-anchor="middle" font-size="10.5" fill="#15803d">Enforced TLS (aws:SecureTransport)</text>
+
+  <rect x="916" y="598" width="230" height="114" rx="8" fill="#eff6ff" stroke="#2563eb" />
+  <text x="1031" y="622" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">Native S3 State Locking</text>
+  <text x="1031" y="644" text-anchor="middle" font-size="11" fill="#334155">use_lockfile = true</text>
+  <text x="1031" y="663" text-anchor="middle" font-size="11" fill="#334155">Transient .tflock in S3</text>
+  <text x="1031" y="682" text-anchor="middle" font-size="11" fill="#334155">Terraform &gt;= 1.11.0</text>
+  <text x="1031" y="700" text-anchor="middle" font-size="10.5" fill="#1d4ed8">Prevents Concurrent State Corruption</text>
+
+  <!-- Connector Arrows -->
+  <!-- Client -> API Gateway -->
+  <line x1="166" y1="293" x2="212" y2="293" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow-blue)" />
+  <!-- API Gateway -> hello-web -->
+  <path d="M 400 288 L 445 288 L 492 325" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow-blue)" />
+  <!-- API Gateway -> hello-api -->
+  <path d="M 400 320 L 445 320 L 492 422" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow-blue)" />
+  <!-- Lambdas -> X-Ray VPCE -->
+  <line x1="710" y1="335" x2="737" y2="335" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrow-purple)" />
+  <line x1="710" y1="426" x2="737" y2="426" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrow-purple)" />
+  <!-- X-Ray VPCE -> AWS X-Ray -->
+  <line x1="876" y1="312" x2="942" y2="292" stroke="#7c3aed" stroke-width="2" marker-end="url(#arrow-purple)" />
+  <!-- ECR -> Lambdas (Image Pull) -->
+  <path d="M 945 153 L 918 153 L 918 270 L 713 295" fill="none" stroke="#475569" stroke-width="1.8" stroke-dasharray="5 3" marker-end="url(#arrow)" />
+  <!-- Lambdas -> CloudWatch -->
+  <path d="M 710 460 L 900 460 L 942 440" fill="none" stroke="#475569" stroke-width="1.8" marker-end="url(#arrow)" />
+  <!-- Bottom Connectors -->
+  <line x1="306" y1="655" x2="343" y2="655" stroke="#059669" stroke-width="2" marker-end="url(#arrow-green)" />
+  <line x1="591" y1="655" x2="628" y2="655" stroke="#059669" stroke-width="2" marker-end="url(#arrow-green)" />
+  <line x1="876" y1="655" x2="913" y2="655" stroke="#059669" stroke-width="2" marker-end="url(#arrow-green)" />
+</svg>

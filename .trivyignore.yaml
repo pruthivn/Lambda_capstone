@@ -1,0 +1,9 @@
+misconfigurations:
+  - id: AVD-AWS-0057
+    paths:
+      - "terraform/bootstrap/main.tf"
+    statement: "Bootstrap CI/CD role requires ecr:GetAuthorizationToken (*) and broad Terraform provisioning actions across VPC/CloudWatch."
+  - id: AVD-AWS-0104
+    paths:
+      - "terraform/modules/vpc/main.tf"
+    statement: "Optional NAT Gateway HTTPS (443) egress rule is disabled by default (enable_nat_gateway = false)."

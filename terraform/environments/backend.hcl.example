@@ -1,0 +1,5 @@
+# Copy to environments/backend.hcl (gitignored) and replace with outputs from `terraform/bootstrap`
+bucket       = "lambda-capstone-tfstate-123456789012-us-east-1"
+region       = "us-east-1"
+encrypt      = true
+use_lockfile = true

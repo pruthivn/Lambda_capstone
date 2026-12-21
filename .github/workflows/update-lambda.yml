@@ -1,0 +1,117 @@
+name: Update Lambda Functions
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: "Target deployment environment"
+        required: true
+        type: string
+      image_tag:
+        description: "Immutable ECR image tag to deploy"
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: "Target deployment environment"
+        required: true
+        default: "dev"
+        type: choice
+        options:
+          - dev
+          - staging
+          - prod
+      image_tag:
+        description: "Container image tag to deploy (e.g., sha-abc1234)"
+        required: true
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  PROJECT_NAME: ${{ vars.PROJECT_NAME || 'lambda-capstone' }}
+  AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+  TARGET_ENV: ${{ inputs.environment }}
+  IMAGE_TAG: ${{ inputs.image_tag }}
+
+jobs:
+  update-lambda:
+    name: Deploy Images to Lambda (${{ inputs.environment }})
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Ensure image tag exists in target environment ECR (promote from dev if needed)
+        run: |
+          REGISTRY="${{ steps.login-ecr.outputs.registry }}"
+          for SERVICE in hello-web hello-api; do
+            TARGET_REPO="${PROJECT_NAME}-${TARGET_ENV}-${SERVICE}"
+            if ! aws ecr describe-images \
+              --repository-name "${TARGET_REPO}" \
+              --image-ids imageTag="${IMAGE_TAG}" >/dev/null 2>&1; then
+              if [ "${TARGET_ENV}" != "dev" ]; then
+                DEV_REPO="${PROJECT_NAME}-dev-${SERVICE}"
+                echo "Promoting ${DEV_REPO}:${IMAGE_TAG} -> ${TARGET_REPO}:${IMAGE_TAG}"
+                docker pull "${REGISTRY}/${DEV_REPO}:${IMAGE_TAG}"
+                docker tag "${REGISTRY}/${DEV_REPO}:${IMAGE_TAG}" "${REGISTRY}/${TARGET_REPO}:${IMAGE_TAG}"
+                docker push "${REGISTRY}/${TARGET_REPO}:${IMAGE_TAG}"
+              else
+                echo "Image ${TARGET_REPO}:${IMAGE_TAG} not found in ECR."
+                exit 1
+              fi
+            fi
+          done
+
+      - name: Update Lambda function container images
+        run: |
+          REGISTRY="${{ steps.login-ecr.outputs.registry }}"
+          for SERVICE in hello-web hello-api; do
+            FUNCTION_NAME="${PROJECT_NAME}-${TARGET_ENV}-${SERVICE}"
+            IMAGE_URI="${REGISTRY}/${PROJECT_NAME}-${TARGET_ENV}-${SERVICE}:${IMAGE_TAG}"
+            echo "Updating ${FUNCTION_NAME} to ${IMAGE_URI}..."
+            aws lambda update-function-code \
+              --function-name "${FUNCTION_NAME}" \
+              --image-uri "${IMAGE_URI}" \
+              --publish
+            aws lambda wait function-updated-v2 \
+              --function-name "${FUNCTION_NAME}"
+            echo "${FUNCTION_NAME} updated successfully."
+          done
+
+      - name: Run post-deployment smoke tests against API Gateway
+        run: |
+          API_NAME="${PROJECT_NAME}-${TARGET_ENV}-api"
+          API_ID=$(aws apigateway get-rest-apis \
+            --query "items[?name=='${API_NAME}'].id | [0]" \
+            --output text)
+          if [ -z "${API_ID}" ] || [ "${API_ID}" = "None" ]; then
+            echo "API Gateway ${API_NAME} not found."
+            exit 1
+          fi
+          BASE_URL="https://${API_ID}.execute-api.${AWS_REGION}.amazonaws.com/${TARGET_ENV}"
+          echo "Testing endpoint: ${BASE_URL}"
+          bash scripts/smoke-test.sh "${BASE_URL}"
+
+          {
+            echo "### Lambda Deployment Summary (\`${TARGET_ENV}\`)"
+            echo ""
+            echo "- **Image Tag**: \`${IMAGE_TAG}\`"
+            echo "- **API Gateway URL**: ${BASE_URL}"
+            echo "- **Functions Updated**: \`${PROJECT_NAME}-${TARGET_ENV}-hello-web\`, \`${PROJECT_NAME}-${TARGET_ENV}-hello-api\`"
+          } >> "$GITHUB_STEP_SUMMARY"
