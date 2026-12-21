@@ -6,17 +6,23 @@ on:
     paths:
       - "terraform/**"
       - ".tflint.hcl"
+      - ".checkov.yaml"
+      - "trivy.yaml"
+      - ".trivyignore.yaml"
       - ".github/workflows/terraform.yml"
   push:
     branches: [main]
     paths:
       - "terraform/**"
       - ".tflint.hcl"
+      - ".checkov.yaml"
+      - "trivy.yaml"
+      - ".trivyignore.yaml"
       - ".github/workflows/terraform.yml"
   workflow_dispatch:
     inputs:
-      environment:
-        description: "Target Terraform workspace / environment"
+      workspace:
+        description: "Terraform workspace (dev, staging, prod)"
         required: true
         default: "dev"
         type: choice
@@ -41,20 +47,21 @@ permissions:
 env:
   TF_VERSION: "1.11.4"
   TF_IN_AUTOMATION: "true"
+  PROJECT_NAME: ${{ vars.PROJECT_NAME || 'lambda-capstone' }}
   AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
-  TARGET_ENV: ${{ inputs.environment || 'dev' }}
+  TARGET_ENV: ${{ inputs.workspace || vars.TF_WORKSPACE || 'dev' }}
 
 jobs:
   lint-and-validate:
-    name: Format, Lint & Validate
+    name: Format, Lint, Trivy & Checkov
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: ${{ env.TF_VERSION }}
 
@@ -74,7 +81,7 @@ jobs:
           terraform validate
 
       - name: Setup TFLint
-        uses: terraform-linters/setup-tflint@v4
+        uses: terraform-linters/setup-tflint@v6.3.2
         with:
           tflint_version: v0.54.0
 
@@ -85,7 +92,7 @@ jobs:
           tflint --recursive --config=../.tflint.hcl
 
       - name: Run Trivy IaC security scan
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: "config"
           scan-ref: "terraform"
@@ -94,27 +101,46 @@ jobs:
           exit-code: "1"
           severity: "CRITICAL,HIGH"
 
+      - name: Run Checkov IaC security scan
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: terraform
+          config_file: .checkov.yaml
+          output_format: cli
+          soft_fail: false
+
   plan:
-    name: Terraform Plan (${{ inputs.environment || 'dev' }})
+    name: Terraform Plan (${{ inputs.workspace || vars.TF_WORKSPACE || 'dev' }})
     needs: lint-and-validate
     if: >
       github.event_name == 'pull_request' ||
       (github.event_name == 'workflow_dispatch' && inputs.action == 'plan')
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment || 'dev' }}
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
+      - name: Verify AWS OIDC caller identity
+        run: aws sts get-caller-identity
+
+      - name: Resolve remote state bucket
+        id: state
+        env:
+          CFG_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+        run: |
+          ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          BUCKET="${CFG_BUCKET:-${PROJECT_NAME}-tfstate-${ACCOUNT_ID}-${AWS_REGION}}"
+          echo "bucket=${BUCKET}" >> "$GITHUB_OUTPUT"
+
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: ${{ env.TF_VERSION }}
 
@@ -122,7 +148,7 @@ jobs:
         working-directory: terraform
         run: |
           terraform init \
-            -backend-config="bucket=${{ secrets.TF_STATE_BUCKET }}" \
+            -backend-config="bucket=${{ steps.state.outputs.bucket }}" \
             -backend-config="region=${{ env.AWS_REGION }}"
 
       - name: Select Terraform Workspace
@@ -142,7 +168,7 @@ jobs:
 
       - name: Comment Plan on Pull Request
         if: github.event_name == 'pull_request'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         env:
           PLAN_STDOUT: ${{ steps.plan.outputs.stdout }}
           PLAN_OUTCOME: ${{ steps.plan.outcome }}
@@ -191,26 +217,52 @@ jobs:
         run: exit 1
 
   apply:
-    name: Terraform Apply (${{ inputs.environment || 'dev' }})
+    name: Terraform Apply (${{ inputs.workspace || vars.TF_WORKSPACE || 'dev' }})
     needs: lint-and-validate
     if: >
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && inputs.action == 'apply')
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment || 'dev' }}
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
 
+      - name: Verify AWS OIDC caller identity
+        run: aws sts get-caller-identity
+
+      - name: Ensure S3 remote state bucket exists
+        id: state
+        env:
+          CFG_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+        run: |
+          ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          BUCKET="${CFG_BUCKET:-${PROJECT_NAME}-tfstate-${ACCOUNT_ID}-${AWS_REGION}}"
+          if ! aws s3api head-bucket --bucket "${BUCKET}" 2>/dev/null; then
+            echo "Creating hardened S3 state bucket: ${BUCKET}"
+            if [ "${AWS_REGION}" = "us-east-1" ]; then
+              aws s3api create-bucket --bucket "${BUCKET}"
+            else
+              aws s3api create-bucket --bucket "${BUCKET}" \
+                --create-bucket-configuration LocationConstraint="${AWS_REGION}"
+            fi
+            aws s3api put-bucket-versioning --bucket "${BUCKET}" \
+              --versioning-configuration Status=Enabled
+            aws s3api put-public-access-block --bucket "${BUCKET}" \
+              --public-access-block-configuration BlockPublicAcls=true,IgnorePublicAcls=true,BlockPublicPolicy=true,RestrictPublicBuckets=true
+            aws s3api put-bucket-encryption --bucket "${BUCKET}" \
+              --server-side-encryption-configuration '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"},"BucketKeyEnabled":true}]}'
+          fi
+          echo "bucket=${BUCKET}" >> "$GITHUB_OUTPUT"
+
       - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+        uses: hashicorp/setup-terraform@v4
         with:
           terraform_version: ${{ env.TF_VERSION }}
 
@@ -218,12 +270,32 @@ jobs:
         working-directory: terraform
         run: |
           terraform init \
-            -backend-config="bucket=${{ secrets.TF_STATE_BUCKET }}" \
+            -backend-config="bucket=${{ steps.state.outputs.bucket }}" \
             -backend-config="region=${{ env.AWS_REGION }}"
 
       - name: Select Terraform Workspace
         working-directory: terraform
         run: terraform workspace select -or-create=true "${{ env.TARGET_ENV }}"
+
+      - name: Ensure ECR repositories and bootstrap container images exist
+        run: |
+          terraform -chdir=terraform apply -auto-approve \
+            -target=module.ecr \
+            -var-file="environments/${TARGET_ENV}.tfvars" \
+            -var="aws_region=${AWS_REGION}"
+
+          ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          REGISTRY="${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
+          aws ecr get-login-password --region "${AWS_REGION}" | docker login --username AWS --password-stdin "${REGISTRY}"
+
+          for SERVICE in hello-web hello-api; do
+            REPO="${PROJECT_NAME}-${TARGET_ENV}-${SERVICE}"
+            if ! aws ecr describe-images --repository-name "${REPO}" --image-ids imageTag=bootstrap >/dev/null 2>&1; then
+              echo "Building and pushing initial :bootstrap image for ${REPO}..."
+              docker build -t "${REGISTRY}/${REPO}:bootstrap" "services/${SERVICE}"
+              docker push "${REGISTRY}/${REPO}:bootstrap"
+            fi
+          done
 
       - name: Terraform Apply
         working-directory: terraform

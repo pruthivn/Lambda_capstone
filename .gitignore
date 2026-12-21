@@ -7,7 +7,9 @@ venv/
 .pytest_cache/
 .ruff_cache/
 .coverage
+coverage*.xml
 htmlcov/
+.scannerwork/
 
 # Terraform
 **/.terraform/

@@ -38,11 +38,10 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    PR["Pull Request to main"] --> TFCheck["terraform.yml\nfmt + validate + tflint + Trivy + plan (PR comment)"]
+    PR["Pull Request to main"] --> TFCheck["terraform.yml\nfmt + validate + tflint + Trivy + Checkov + plan (PR comment)"]
     Merge["Merge to main"] --> TFApply["terraform.yml\napply via S3 + Native S3 Lock (workspace: dev)"]
-    AppChange["App Code Change (services/**)"] --> AppCI["build-and-push.yml\nruff + pytest -> Docker Build -> Trivy Image Scan -> ECR Push"]
+    AppChange["App Code Change (services/**)"] --> AppCI["build-and-push.yml\nruff + pytest-cov -> SonarQube -> Docker Build + Trivy Image Scan -> ECR Push"]
     AppCI --> Deploy["update-lambda.yml\nupdate-function-code -> wait -> API Gateway smoke test"]
-    Manual["Manual Promotion (workflow_dispatch)"] --> Deploy
 ```
 
 ## Key Architectural Decisions & Security Considerations

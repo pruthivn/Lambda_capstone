@@ -13,9 +13,9 @@ See [docs/architecture.md](docs/architecture.md) for Mermaid diagrams and detail
 ```text
 .
 ├── .github/workflows/
-│   ├── terraform.yml              # Terraform fmt, validate, tflint, Trivy, PR plan, main apply
-│   ├── build-and-push.yml         # Ruff lint, pytest, Docker build, Trivy image scan, ECR push
-│   └── update-lambda.yml          # Lambda container update, promotion, and HTTP smoke test
+│   ├── terraform.yml              # Terraform fmt, validate, tflint, Trivy, Checkov, PR plan, main apply
+│   ├── build-and-push.yml         # Ruff, pytest-cov, SonarQube, Docker build, Trivy image scan, ECR push
+│   └── update-lambda.yml          # Lambda container update and HTTP smoke test
 ├── docs/
 │   ├── architecture.md            # Architecture breakdown and design tradeoffs
 │   ├── architecture.svg           # System architecture diagram

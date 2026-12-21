@@ -1,0 +1,31 @@
+directory:
+  - terraform
+framework:
+  - terraform
+compact: true
+quiet: true
+skip-check:
+  # Capstone cost & scope tradeoffs (documented architectural decisions)
+  - CKV_AWS_18   # S3 access logging bucket not provisioned for single-account capstone state bucket
+  - CKV_AWS_144  # S3 cross-region replication not required for capstone remote state
+  - CKV_AWS_145  # Using SSE-S3 (AES256) with bucket key instead of customer-managed KMS key
+  - CKV2_AWS_61  # S3 lifecycle configuration not needed on versioned Terraform state bucket
+  - CKV2_AWS_62  # S3 event notifications not required for Terraform state bucket
+  - CKV_AWS_136  # ECR repositories use AES256 encryption rather than KMS CMK
+  - CKV_AWS_158  # CloudWatch Log Groups use default AWS encryption rather than KMS CMK
+  - CKV_AWS_338  # Log retention set per environment (14/30/90 days) rather than 365+ days
+  - CKV_AWS_115  # Lambda reserved concurrency left unreserved for Free Tier account limits
+  - CKV_AWS_116  # Synchronous API Gateway Lambdas do not require an async DLQ
+  - CKV_AWS_173  # Non-secret Lambda env vars do not require KMS CMK encryption
+  - CKV_AWS_272  # AWS Signer code signing applies to ZIP packages, not container images
+  - CKV_AWS_59   # Public Hello World webpage and /health endpoint intentionally allow unauthenticated GET
+  - CKV_AWS_120  # API Gateway stage caching disabled (REST API free-tier/low-cost setup)
+  - CKV_AWS_225  # API Gateway caching cluster disabled
+  - CKV2_AWS_4   # API Gateway stage logging uses custom JSON access logs and method settings
+  - CKV2_AWS_29  # WAFv2 WebACL omitted for capstone cost control
+  - CKV2_AWS_51  # API Gateway mutual TLS client certificate not used for public Hello World webpage
+  - CKV2_AWS_53  # GET routes with no request body do not require request body validator
+  - CKV_AWS_356  # Bootstrap CI/CD role requires Resource:* for ecr:GetAuthorizationToken & VPC management
+  - CKV_AWS_111  # Bootstrap CI/CD role requires ec2/logs/cloudwatch provisioning permissions
+  - CKV_AWS_107  # Bootstrap CI/CD role is scoped to GitHub OIDC repository federation
+  - CKV_AWS_109  # Bootstrap CI/CD role PassRole is constrained with iam:PassedToService condition

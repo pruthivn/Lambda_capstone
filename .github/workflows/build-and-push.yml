@@ -1,29 +1,21 @@
-name: Build and Push Docker Images
+name: App CI, SonarQube, Trivy & ECR Push
 
 on:
   pull_request:
     branches: [main]
     paths:
       - "services/**"
+      - "sonar-project.properties"
       - ".github/workflows/build-and-push.yml"
       - ".github/workflows/update-lambda.yml"
   push:
     branches: [main]
     paths:
       - "services/**"
+      - "sonar-project.properties"
       - ".github/workflows/build-and-push.yml"
       - ".github/workflows/update-lambda.yml"
   workflow_dispatch:
-    inputs:
-      environment:
-        description: "Target environment ECR repositories and deployment target"
-        required: true
-        default: "dev"
-        type: choice
-        options:
-          - dev
-          - staging
-          - prod
 
 permissions:
   id-token: write
@@ -32,11 +24,11 @@ permissions:
 env:
   PROJECT_NAME: ${{ vars.PROJECT_NAME || 'lambda-capstone' }}
   AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
-  TARGET_ENV: ${{ inputs.environment || 'dev' }}
+  TARGET_ENV: ${{ vars.TF_WORKSPACE || 'dev' }}
 
 jobs:
   test:
-    name: Test & Lint (${{ matrix.service }})
+    name: Test, Coverage & Lint (${{ matrix.service }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -45,10 +37,10 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: "pip"
@@ -57,20 +49,68 @@ jobs:
       - name: Install dependencies and test tools
         run: |
           python -m pip install --upgrade pip
-          pip install -r "services/${{ matrix.service }}/requirements.txt" pytest ruff
+          pip install -r "services/${{ matrix.service }}/requirements.txt" pytest pytest-cov ruff
 
       - name: Lint Python code
         run: ruff check "services/${{ matrix.service }}"
 
-      - name: Run unit tests
-        run: pytest -v "services/${{ matrix.service }}/tests"
+      - name: Run unit tests with coverage
+        run: >
+          pytest -v
+          --cov="services/${{ matrix.service }}"
+          --cov-report="xml:coverage-${{ matrix.service }}.xml"
+          "services/${{ matrix.service }}/tests"
+
+      - name: Upload coverage report for SonarQube
+        uses: actions/upload-artifact@v6
+        with:
+          name: coverage-${{ matrix.service }}
+          path: coverage-${{ matrix.service }}.xml
+
+  sonarqube:
+    name: SonarQube Code Quality Scan
+    needs: test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Download coverage reports
+        uses: actions/download-artifact@v7
+        with:
+          pattern: coverage-*
+          merge-multiple: true
+
+      - name: Check SonarQube configuration
+        id: check_sonar
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          if [ -n "${SONAR_TOKEN}" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::SONAR_TOKEN secret is not set; skipping SonarQube scan."
+          fi
+
+      - name: Configure optional SonarCloud organization
+        if: steps.check_sonar.outputs.enabled == 'true' && vars.SONAR_ORGANIZATION != ''
+        run: echo "sonar.organization=${{ vars.SONAR_ORGANIZATION }}" >> sonar-project.properties
+
+      - name: Run SonarQube Scan
+        if: steps.check_sonar.outputs.enabled == 'true'
+        uses: SonarSource/sonarqube-scan-action@v9
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL || vars.SONAR_HOST_URL || 'https://sonarcloud.io' }}
 
   build-and-push:
-    name: Build & Push (${{ matrix.service }})
-    needs: test
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    name: Docker Build, Trivy Scan & ECR Push (${{ matrix.service }})
+    needs: [test, sonarqube]
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment || 'dev' }}
     strategy:
       fail-fast: false
       matrix:
@@ -81,55 +121,60 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
-      - name: Set image tag and environment
+      - name: Set image tag and target workspace
         id: meta
         run: |
           echo "image_tag=sha-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
           echo "target_env=${TARGET_ENV}" >> "$GITHUB_OUTPUT"
 
-      - name: Configure AWS credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ${{ env.AWS_REGION }}
-
-      - name: Login to Amazon ECR
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v2
-
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@v4
 
       - name: Build container image locally
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: services/${{ matrix.service }}
           file: services/${{ matrix.service }}/Dockerfile
           push: false
           load: true
           tags: |
-            ${{ steps.login-ecr.outputs.registry }}/${{ env.PROJECT_NAME }}-${{ env.TARGET_ENV }}-${{ matrix.service }}:${{ steps.meta.outputs.image_tag }}
+            ${{ env.PROJECT_NAME }}-${{ env.TARGET_ENV }}-${{ matrix.service }}:${{ steps.meta.outputs.image_tag }}
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
-      - name: Scan Docker image for CRITICAL/HIGH vulnerabilities
-        uses: aquasecurity/trivy-action@0.28.0
+      - name: Scan Docker image with Trivy (CRITICAL & HIGH)
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: "${{ steps.login-ecr.outputs.registry }}/${{ env.PROJECT_NAME }}-${{ env.TARGET_ENV }}-${{ matrix.service }}:${{ steps.meta.outputs.image_tag }}"
+          image-ref: "${{ env.PROJECT_NAME }}-${{ env.TARGET_ENV }}-${{ matrix.service }}:${{ steps.meta.outputs.image_tag }}"
           format: "table"
           exit-code: "1"
           ignore-unfixed: true
           severity: "CRITICAL,HIGH"
 
-      - name: Push image to Amazon ECR
+      - name: Configure AWS credentials (OIDC)
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Tag and push image to Amazon ECR
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
         run: |
-          REPO="${{ steps.login-ecr.outputs.registry }}/${{ env.PROJECT_NAME }}-${{ env.TARGET_ENV }}-${{ matrix.service }}"
-          docker push "${REPO}:${{ steps.meta.outputs.image_tag }}"
-          if [ "${{ env.TARGET_ENV }}" = "dev" ]; then
-            docker tag "${REPO}:${{ steps.meta.outputs.image_tag }}" "${REPO}:latest"
-            docker push "${REPO}:latest"
+          LOCAL_IMG="${PROJECT_NAME}-${TARGET_ENV}-${{ matrix.service }}:${{ steps.meta.outputs.image_tag }}"
+          ECR_REPO="${{ steps.login-ecr.outputs.registry }}/${PROJECT_NAME}-${TARGET_ENV}-${{ matrix.service }}"
+          docker tag "${LOCAL_IMG}" "${ECR_REPO}:${{ steps.meta.outputs.image_tag }}"
+          docker push "${ECR_REPO}:${{ steps.meta.outputs.image_tag }}"
+          if [ "${TARGET_ENV}" = "dev" ]; then
+            docker tag "${LOCAL_IMG}" "${ECR_REPO}:latest"
+            docker push "${ECR_REPO}:latest"
           fi
 
   deploy:

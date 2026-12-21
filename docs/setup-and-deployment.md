@@ -119,29 +119,28 @@ Repeat Steps 3.2–3.5 for `staging` and `prod` workspaces (`environments/stagin
 In your GitHub repository settings (**Settings -> Secrets and variables -> Actions**):
 
 ### Repository Secrets
-| Secret Name | Value |
-|---|---|
-| `AWS_ROLE_ARN` | `github_actions_role_arn` output from `terraform/bootstrap` |
-| `TF_STATE_BUCKET` | `state_bucket_name` output from `terraform/bootstrap` |
+| Secret Name | Value | Required |
+|---|---|---|
+| `AWS_ROLE_ARN` | `github_actions_role_arn` output from `terraform/bootstrap` | Yes |
+| `TF_STATE_BUCKET` | `state_bucket_name` output from `terraform/bootstrap` | Yes |
+| `SONAR_TOKEN` | Token from SonarQube Server or SonarQube Cloud | Optional (enables SonarQube scan) |
+| `SONAR_HOST_URL` | Self-hosted SonarQube URL (omit for `https://sonarcloud.io`) | Optional (SonarQube Server only) |
 
 ### Repository Variables (Optional)
 | Variable Name | Default |
 |---|---|
-| `AWS_REGION` | `us-east-1` |
+| `AWS_REGION` | `us-east-1` (set `ap-south-2` if deploying there) |
 | `PROJECT_NAME` | `lambda-capstone` |
+| `TF_WORKSPACE` | `dev` |
+| `SONAR_ORGANIZATION` | *(empty; set if using SonarQube Cloud)* |
 
-### GitHub Environments
-Create three environments under **Settings -> Environments**:
-- `dev` (auto-deploys on merge to `main`)
-- `staging` (optional required reviewers)
-- `prod` (recommended required reviewers / manual approval gate)
-
-### Workflow Behavior
-1. **Pull Requests touching `terraform/**`**: `.github/workflows/terraform.yml` runs `terraform fmt -check`, `terraform validate`, `tflint`, `trivy config`, and `terraform plan`, posting the plan output as a PR comment.
-2. **Merges to `main` touching `terraform/**`**: `.github/workflows/terraform.yml` executes `terraform apply` for the `dev` workspace. Use **Run workflow** (`workflow_dispatch`) to plan/apply `staging` or `prod`.
-3. **Pull Requests touching `services/**`**: `.github/workflows/build-and-push.yml` runs `ruff` linting and `pytest` unit tests across both microservices.
-4. **Merges to `main` touching `services/**`**: `.github/workflows/build-and-push.yml` builds Docker images, scans them with Trivy, pushes immutable `sha-<shortsha>` tags to ECR, and invokes `.github/workflows/update-lambda.yml` to update both Lambda functions and run post-deploy smoke tests.
-5. **Promoting to `staging` / `prod`**: Trigger `.github/workflows/update-lambda.yml` via `workflow_dispatch` with the tested `image_tag` (e.g., `sha-a1b2c3d`) and target environment.
+### Workflow Behavior (`main`-only Branch Flow)
+All workflows run directly on the `main` branch without requiring GitHub Environments configuration:
+1. **Pull Requests targeting `main` (`terraform/**`)**: `.github/workflows/terraform.yml` runs `terraform fmt -check`, `terraform validate`, `tflint`, **Trivy** IaC scan, **Checkov** IaC scan, and `terraform plan`, posting the plan output as a PR comment.
+2. **Merges to `main` (`terraform/**`)**: `.github/workflows/terraform.yml` executes `terraform apply` against the active Terraform workspace (`vars.TF_WORKSPACE`, defaulting to `dev`).
+3. **Pull Requests targeting `main` (`services/**`)**: `.github/workflows/build-and-push.yml` runs `ruff` linting, `pytest` unit tests + coverage XML, **SonarQube** analysis (when `SONAR_TOKEN` is set), builds both Docker images, and runs **Trivy** vulnerability scans (`CRITICAL,HIGH`) on the container images.
+4. **Merges to `main` (`services/**`)**: `.github/workflows/build-and-push.yml` runs tests, SonarQube, Docker build + Trivy image scan, pushes immutable `sha-<shortsha>` tags to ECR, and calls `.github/workflows/update-lambda.yml` to update both Lambda functions and run post-deploy smoke tests.
+5. **Other Workspaces (`staging` / `prod`)**: Trigger `.github/workflows/terraform.yml` or `.github/workflows/update-lambda.yml` manually via `workflow_dispatch` if needed.
 
 ---
 

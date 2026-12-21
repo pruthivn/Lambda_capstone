@@ -111,9 +111,9 @@
 
   <rect x="56" y="598" width="250" height="114" rx="8" fill="#f1f5f9" stroke="#64748b" />
   <text x="181" y="622" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">GitHub Actions (OIDC)</text>
-  <text x="181" y="644" text-anchor="middle" font-size="11" fill="#334155">1. terraform.yml (fmt, tflint, trivy, plan, apply)</text>
-  <text x="181" y="663" text-anchor="middle" font-size="11" fill="#334155">2. build-and-push.yml (pytest, ruff, Docker, Trivy)</text>
-  <text x="181" y="682" text-anchor="middle" font-size="11" fill="#334155">3. update-lambda.yml (deploy &amp; smoke test)</text>
+  <text x="181" y="644" text-anchor="middle" font-size="10.5" fill="#334155">1. terraform.yml (fmt, tflint, Trivy, Checkov)</text>
+  <text x="181" y="663" text-anchor="middle" font-size="10.5" fill="#334155">2. build-and-push.yml (SonarQube, Trivy)</text>
+  <text x="181" y="682" text-anchor="middle" font-size="10.5" fill="#334155">3. update-lambda.yml (deploy &amp; smoke test)</text>
   <text x="181" y="700" text-anchor="middle" font-size="10.5" fill="#0284c7">Short-lived OIDC Federation Tokens</text>
 
   <rect x="346" y="598" width="245" height="114" rx="8" fill="#ecfeff" stroke="#0891b2" />
