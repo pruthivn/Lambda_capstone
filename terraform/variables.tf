@@ -71,7 +71,7 @@ variable "enable_vpc_flow_logs" {
 variable "image_tag_mutability" {
   description = "ECR tag mutability setting (MUTABLE or IMMUTABLE)."
   type        = string
-  default     = "MUTABLE"
+  default     = "IMMUTABLE"
 }
 
 variable "initial_image_tag" {

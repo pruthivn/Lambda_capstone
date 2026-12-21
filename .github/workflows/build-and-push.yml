@@ -215,10 +215,6 @@ jobs:
 
           docker tag "${LOCAL_IMG}" "${ECR_REPO}:${{ steps.meta.outputs.image_tag }}"
           docker push "${ECR_REPO}:${{ steps.meta.outputs.image_tag }}"
-          if [ "${TARGET_ENV}" = "dev" ]; then
-            docker tag "${LOCAL_IMG}" "${ECR_REPO}:latest"
-            docker push "${ECR_REPO}:latest"
-          fi
 
   deploy:
     name: Trigger Lambda Deployment
