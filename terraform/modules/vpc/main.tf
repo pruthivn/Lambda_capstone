@@ -1,4 +1,5 @@
 data "aws_availability_zones" "available" {
+  #checkov:skip=CKV_AWS_394:Subnets deterministically slice the first two available AZs via slice(..., 0, 2).
   state = "available"
 }
 
@@ -140,6 +141,7 @@ resource "aws_route_table_association" "private" {
 # Security Groups (Least Privilege)
 # -----------------------------------------------------------------------------
 resource "aws_security_group" "lambda" {
+  #checkov:skip=CKV2_AWS_5:Security group is attached to Lambda Hyperplane ENIs in module.lambdas.
   name        = "${local.name_prefix}-lambda-sg"
   description = "Security group for VPC-attached Lambda functions (no public ingress)."
   vpc_id      = aws_vpc.this.id

@@ -347,15 +347,16 @@ jobs:
             -var-file="environments/${{ env.TARGET_ENV }}.tfvars" \
             -var="aws_region=${{ env.AWS_REGION }}"
 
-      - name: Publish Outputs to Job Summary
-        working-directory: terraform
+      - name: Publish Outputs and Run Smoke Tests
         run: |
+          API_URL="$(terraform -chdir=terraform output -raw api_gateway_url)"
+          bash scripts/smoke-test.sh "${API_URL}"
           {
             echo "### Terraform Apply Outputs (\`${{ env.TARGET_ENV }}\`)"
             echo ""
             echo "| Output | Value |"
             echo "|---|---|"
-            echo "| API Gateway URL | \`$(terraform output -raw api_gateway_url)\` |"
-            echo "| CloudWatch Dashboard | \`$(terraform output -raw cloudwatch_dashboard_name)\` |"
-            echo "| VPC ID | \`$(terraform output -raw vpc_id)\` |"
+            echo "| API Gateway URL | \`${API_URL}\` |"
+            echo "| CloudWatch Dashboard | \`$(terraform -chdir=terraform output -raw cloudwatch_dashboard_name)\` |"
+            echo "| VPC ID | \`$(terraform -chdir=terraform output -raw vpc_id)\` |"
           } >> "$GITHUB_STEP_SUMMARY"
