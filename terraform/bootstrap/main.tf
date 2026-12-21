@@ -27,6 +27,7 @@ resource "aws_s3_bucket_versioning" "terraform_state" {
   }
 }
 
+#trivy:ignore:AVD-AWS-0132
 resource "aws_s3_bucket_server_side_encryption_configuration" "terraform_state" {
   bucket = aws_s3_bucket.terraform_state.id
 
@@ -140,6 +141,7 @@ resource "aws_iam_role" "github_actions" {
   assume_role_policy = data.aws_iam_policy_document.github_assume_role[0].json
 }
 
+#trivy:ignore:AVD-AWS-0057
 data "aws_iam_policy_document" "github_actions_permissions" {
   #checkov:skip=CKV_AWS_108:Bootstrap CI/CD role requires scoped project resource provisioning permissions.
   #checkov:skip=CKV_AWS_110:Bootstrap CI/CD role PassRole is restricted by resource prefix and iam:PassedToService.

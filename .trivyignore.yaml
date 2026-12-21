@@ -1,9 +1,21 @@
 misconfigurations:
   - id: AVD-AWS-0057
     paths:
-      - "terraform/bootstrap/main.tf"
+      - "bootstrap/main.tf"
     statement: "Bootstrap CI/CD role requires ecr:GetAuthorizationToken (*) and broad Terraform provisioning actions across VPC/CloudWatch."
+  - id: AVD-AWS-0132
+    paths:
+      - "bootstrap/main.tf"
+    statement: "Terraform state bucket uses SSE-S3 AES256 with bucket key rather than customer-managed KMS key."
   - id: AVD-AWS-0104
     paths:
-      - "terraform/modules/vpc/main.tf"
+      - "modules/vpc/main.tf"
     statement: "Optional NAT Gateway HTTPS (443) egress rule is disabled by default (enable_nat_gateway = false)."
+  - id: AVD-AWS-0136
+    paths:
+      - "modules/monitoring/main.tf"
+    statement: "Alerts SNS topic uses AWS-managed alias/aws/sns key for capstone simplicity."
+  - id: AVD-AWS-0002
+    paths:
+      - "modules/api_gateway/main.tf"
+    statement: "API Gateway caching disabled for capstone cost control."

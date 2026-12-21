@@ -18,6 +18,7 @@ locals {
 # -----------------------------------------------------------------------------
 # SNS Topic & Optional Email Subscription for Alarms
 # -----------------------------------------------------------------------------
+#trivy:ignore:AVD-AWS-0136
 resource "aws_sns_topic" "alerts" {
   name              = "${local.name_prefix}-alerts"
   kms_master_key_id = "alias/aws/sns"

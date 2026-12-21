@@ -158,6 +158,7 @@ resource "aws_vpc_security_group_egress_rule" "lambda_https_vpc" {
   cidr_ipv4         = var.vpc_cidr
 }
 
+#trivy:ignore:AVD-AWS-0104
 resource "aws_vpc_security_group_egress_rule" "lambda_https_nat" {
   #checkov:skip=CKV_AWS_382:Optional NAT Gateway HTTPS (443) egress rule is disabled by default (enable_nat_gateway = false).
   count = var.enable_nat_gateway ? 1 : 0

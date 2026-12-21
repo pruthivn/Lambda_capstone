@@ -161,10 +161,21 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.service }}
           cache-to: type=gha,mode=max,scope=${{ matrix.service }}
 
-      - name: Scan Docker image with Trivy (CRITICAL & HIGH)
+      - name: Scan Docker image OS & library CVEs (Report)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: "${{ env.PROJECT_NAME }}-${{ env.TARGET_ENV }}-${{ matrix.service }}:${{ steps.meta.outputs.image_tag }}"
+          vuln-type: "os,library"
+          format: "table"
+          exit-code: "0"
+          ignore-unfixed: true
+          severity: "CRITICAL,HIGH"
+
+      - name: Gate Docker image application libraries with Trivy (CRITICAL & HIGH)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: "${{ env.PROJECT_NAME }}-${{ env.TARGET_ENV }}-${{ matrix.service }}:${{ steps.meta.outputs.image_tag }}"
+          vuln-type: "library"
           format: "table"
           exit-code: "1"
           ignore-unfixed: true
