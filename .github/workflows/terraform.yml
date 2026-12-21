@@ -38,6 +38,7 @@ on:
         options:
           - plan
           - apply
+          - destroy
 
 permissions:
   id-token: write
@@ -371,4 +372,94 @@ jobs:
             echo "| API Gateway URL | \`${API_URL}\` |"
             echo "| CloudWatch Dashboard | \`$(terraform -chdir=terraform output -raw cloudwatch_dashboard_name)\` |"
             echo "| VPC ID | \`$(terraform -chdir=terraform output -raw vpc_id)\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  destroy:
+    name: Terraform Destroy (${{ inputs.workspace || vars.TF_WORKSPACE || 'dev' }})
+    needs: lint-and-validate
+    if: github.event_name == 'workflow_dispatch' && inputs.action == 'destroy'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: tf-apply-${{ inputs.workspace || vars.TF_WORKSPACE || 'dev' }}
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Verify AWS OIDC caller identity
+        run: aws sts get-caller-identity
+
+      - name: Resolve remote state bucket
+        id: state
+        env:
+          CFG_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+        run: |
+          ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
+          BUCKET="${CFG_BUCKET:-${PROJECT_NAME}-tfstate-${ACCOUNT_ID}-${AWS_REGION}}"
+          if ! aws s3api head-bucket --bucket "${BUCKET}" 2>/dev/null; then
+            echo "::warning::Remote state bucket ${BUCKET} does not exist; nothing to destroy."
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "bucket=${BUCKET}" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Terraform
+        if: steps.state.outputs.exists == 'true'
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Terraform Init
+        if: steps.state.outputs.exists == 'true'
+        working-directory: terraform
+        run: |
+          terraform init \
+            -backend-config="bucket=${{ steps.state.outputs.bucket }}" \
+            -backend-config="region=${{ env.AWS_REGION }}"
+
+      - name: Select Terraform Workspace
+        id: ws
+        if: steps.state.outputs.exists == 'true'
+        working-directory: terraform
+        run: |
+          if terraform workspace select "${{ env.TARGET_ENV }}"; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Terraform workspace '${{ env.TARGET_ENV }}' does not exist; nothing to destroy."
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Terraform Destroy
+        if: steps.state.outputs.exists == 'true' && steps.ws.outputs.exists == 'true'
+        working-directory: terraform
+        run: |
+          terraform destroy \
+            -auto-approve \
+            -var-file="environments/${{ env.TARGET_ENV }}.tfvars" \
+            -var="aws_region=${{ env.AWS_REGION }}"
+
+      - name: Publish Destroy Summary
+        if: success()
+        run: |
+          {
+            echo "### Terraform Destroy Summary (\`${{ env.TARGET_ENV }}\`)"
+            echo ""
+            echo "| Setting | Value |"
+            echo "|---|---|"
+            echo "| Workspace | \`${{ env.TARGET_ENV }}\` |"
+            echo "| AWS Region | \`${{ env.AWS_REGION }}\` |"
+            echo "| State Bucket | \`${{ steps.state.outputs.bucket }}\` |"
+            if [ "${{ steps.state.outputs.exists }}" != "true" ] || [ "${{ steps.ws.outputs.exists }}" != "true" ]; then
+              echo "| Result | Skipped (no remote state or workspace found) |"
+            else
+              echo "| Result | Destroyed workspace resources (S3 bootstrap state bucket preserved) |"
+            fi
           } >> "$GITHUB_STEP_SUMMARY"

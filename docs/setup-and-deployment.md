@@ -140,13 +140,13 @@ All workflows run directly on the `main` branch without requiring GitHub Environ
 2. **Merges to `main` (`terraform/**`)**: `.github/workflows/terraform.yml` executes `terraform apply` against the active Terraform workspace (`vars.TF_WORKSPACE`, defaulting to `dev`).
 3. **Pull Requests targeting `main` (`services/**`)**: `.github/workflows/build-and-push.yml` runs `ruff` linting, `pytest` unit tests + coverage XML, **SonarQube** analysis (when `SONAR_TOKEN` is set), builds both Docker images, and runs **Trivy** vulnerability scans (`CRITICAL,HIGH`) on the container images.
 4. **Merges to `main` (`services/**`)**: `.github/workflows/build-and-push.yml` runs tests, SonarQube, Docker build + Trivy image scan, pushes immutable `sha-<shortsha>` tags to ECR, and calls `.github/workflows/update-lambda.yml` to update both Lambda functions and run post-deploy smoke tests.
-5. **Other Workspaces (`staging` / `prod`)**: Trigger `.github/workflows/terraform.yml` or `.github/workflows/update-lambda.yml` manually via `workflow_dispatch` if needed.
+5. **Manual Plan, Apply, or Destroy (`dev` / `staging` / `prod`)**: Trigger `.github/workflows/terraform.yml` via `workflow_dispatch` selecting the target `workspace` and `action` (`plan`, `apply`, or `destroy`), or use `.github/workflows/update-lambda.yml` to roll out/promote an immutable ECR tag.
 
 ---
 
 ## Cleanup / Teardown
 
-To avoid ongoing AWS charges (such as VPC Interface Endpoints or NAT Gateways if enabled), destroy resources per workspace:
+To avoid ongoing AWS charges (such as VPC Interface Endpoints or NAT Gateways if enabled), either trigger `.github/workflows/terraform.yml` via **Actions -> Terraform IaC Pipeline -> Run workflow** with `action = destroy` and your target `workspace`, or destroy resources per workspace locally:
 
 ```bash
 cd terraform
