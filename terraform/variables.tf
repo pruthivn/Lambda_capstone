@@ -77,7 +77,7 @@ variable "image_tag_mutability" {
 variable "initial_image_tag" {
   description = "Initial container image tag in ECR used when provisioning Lambda functions."
   type        = string
-  default     = "bootstrap"
+  default     = "bootstrap-v2"
 }
 
 variable "lambda_architecture" {

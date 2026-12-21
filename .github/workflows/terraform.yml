@@ -319,6 +319,9 @@ jobs:
         working-directory: terraform
         run: terraform workspace select -or-create=true "${{ env.TARGET_ENV }}"
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
       - name: Ensure ECR repositories and bootstrap container images exist
         run: |
           terraform -chdir=terraform apply -auto-approve \
@@ -332,10 +335,16 @@ jobs:
 
           for SERVICE in hello-web hello-api; do
             REPO="${PROJECT_NAME}-${TARGET_ENV}-${SERVICE}"
-            if ! aws ecr describe-images --repository-name "${REPO}" --image-ids imageTag=bootstrap >/dev/null 2>&1; then
-              echo "Building and pushing initial :bootstrap image for ${REPO}..."
-              docker build -t "${REGISTRY}/${REPO}:bootstrap" "services/${SERVICE}"
-              docker push "${REGISTRY}/${REPO}:bootstrap"
+            if ! aws ecr describe-images --repository-name "${REPO}" --image-ids imageTag=bootstrap-v2 >/dev/null 2>&1; then
+              echo "Building and pushing initial :bootstrap-v2 image for ${REPO}..."
+              docker buildx build \
+                --platform linux/amd64 \
+                --provenance=false \
+                --sbom=false \
+                --load \
+                -t "${REGISTRY}/${REPO}:bootstrap-v2" \
+                "services/${SERVICE}"
+              docker push "${REGISTRY}/${REPO}:bootstrap-v2"
             fi
           done
 

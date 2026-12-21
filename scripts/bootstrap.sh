@@ -53,11 +53,11 @@ ACCOUNT_ID="$(aws sts get-caller-identity --query Account --output text)"
 REGISTRY="${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
 aws ecr get-login-password --region "${AWS_REGION}" | docker login --username AWS --password-stdin "${REGISTRY}"
 
-echo "==> Step 4: Building and pushing initial ':bootstrap' images to ECR..."
+echo "==> Step 4: Building and pushing initial ':bootstrap-v2' images to ECR..."
 for SERVICE in hello-web hello-api; do
   REPO_URL="${REGISTRY}/${PROJECT_NAME}-${ENVIRONMENT}-${SERVICE}"
-  docker build -t "${REPO_URL}:bootstrap" "${ROOT_DIR}/services/${SERVICE}"
-  docker push "${REPO_URL}:bootstrap"
+  docker buildx build --platform linux/amd64 --provenance=false --sbom=false --load -t "${REPO_URL}:bootstrap-v2" "${ROOT_DIR}/services/${SERVICE}"
+  docker push "${REPO_URL}:bootstrap-v2"
 done
 
 echo "==> Step 5: Applying full Terraform infrastructure for '${ENVIRONMENT}'..."
