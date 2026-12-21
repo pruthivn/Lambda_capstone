@@ -41,6 +41,9 @@ jobs:
   update-lambda:
     name: Deploy Images to Lambda (${{ inputs.environment }})
     runs-on: ubuntu-latest
+    concurrency:
+      group: lambda-deploy-${{ inputs.environment }}
+      cancel-in-progress: false
 
     steps:
       - name: Checkout repository
@@ -96,6 +99,10 @@ jobs:
               echo "Waiting for ${FUNCTION_NAME} to be created by Terraform (${ATTEMPT}/18)..."
               sleep 20
             done
+
+            echo "Waiting for ${FUNCTION_NAME} to become Active and idle..."
+            aws lambda wait function-active-v2 --function-name "${FUNCTION_NAME}"
+            aws lambda wait function-updated-v2 --function-name "${FUNCTION_NAME}"
 
             echo "Updating ${FUNCTION_NAME} to ${IMAGE_URI}..."
             aws lambda update-function-code \

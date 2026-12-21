@@ -265,6 +265,9 @@ jobs:
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'workflow_dispatch' && inputs.action == 'apply')
     runs-on: ubuntu-latest
+    concurrency:
+      group: tf-apply-${{ inputs.workspace || vars.TF_WORKSPACE || 'dev' }}
+      cancel-in-progress: false
 
     steps:
       - name: Checkout repository

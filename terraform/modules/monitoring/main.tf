@@ -210,12 +210,18 @@ resource "aws_cloudwatch_dashboard" "main" {
           period  = 60
           view    = "timeSeries"
           stacked = false
-          metrics = flatten([
-            for svc, fn in var.lambda_function_names : [
-              ["AWS/Lambda", "Errors", "FunctionName", fn, { label = "${svc} Errors" }],
-              ["AWS/Lambda", "Throttles", "FunctionName", fn, { label = "${svc} Throttles" }]
+          metrics = concat(
+            [
+              for svc, fn in var.lambda_function_names : [
+                "AWS/Lambda", "Errors", "FunctionName", fn, { label = "${svc} Errors" }
+              ]
+            ],
+            [
+              for svc, fn in var.lambda_function_names : [
+                "AWS/Lambda", "Throttles", "FunctionName", fn, { label = "${svc} Throttles" }
+              ]
             ]
-          ])
+          )
         }
       },
       {
@@ -230,13 +236,23 @@ resource "aws_cloudwatch_dashboard" "main" {
           period  = 60
           view    = "timeSeries"
           stacked = false
-          metrics = flatten([
-            for svc, fn in var.lambda_function_names : [
-              ["AWS/Lambda", "Duration", "FunctionName", fn, { stat = "p50", label = "${svc} p50" }],
-              ["AWS/Lambda", "Duration", "FunctionName", fn, { stat = "p90", label = "${svc} p90" }],
-              ["AWS/Lambda", "Duration", "FunctionName", fn, { stat = "p99", label = "${svc} p99" }]
+          metrics = concat(
+            [
+              for svc, fn in var.lambda_function_names : [
+                "AWS/Lambda", "Duration", "FunctionName", fn, { stat = "p50", label = "${svc} p50" }
+              ]
+            ],
+            [
+              for svc, fn in var.lambda_function_names : [
+                "AWS/Lambda", "Duration", "FunctionName", fn, { stat = "p90", label = "${svc} p90" }
+              ]
+            ],
+            [
+              for svc, fn in var.lambda_function_names : [
+                "AWS/Lambda", "Duration", "FunctionName", fn, { stat = "p99", label = "${svc} p99" }
+              ]
             ]
-          ])
+          )
         }
       },
       {
