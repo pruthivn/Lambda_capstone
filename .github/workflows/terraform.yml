@@ -97,22 +97,58 @@ jobs:
           tflint --recursive --format=compact --config="${CONFIG_PATH}"
 
       - name: Run Trivy IaC security scan
+        id: trivy_iac
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: "config"
           scan-ref: "terraform"
-          trivy-config: "trivy.yaml"
-          format: "table"
+          trivyignores: ".trivyignore.yaml"
+          format: "json"
+          output: "trivy-iac.json"
           exit-code: "1"
           severity: "CRITICAL,HIGH"
 
+      - name: Report Trivy IaC findings on failure
+        if: failure() && steps.trivy_iac.outcome == 'failure'
+        run: |
+          python3 -c '
+          import json, pathlib
+          p = pathlib.Path("trivy-iac.json")
+          if not p.exists():
+              print("::error::trivy-iac.json not generated")
+          else:
+              data = json.loads(p.read_text())
+              for res in data.get("Results", []):
+                  for m in res.get("Misconfigurations", []):
+                      if m.get("Status") == "FAIL":
+                          print(f"::error::{m.get(\"ID\")} [{m.get(\"Severity\")}] in {res.get(\"Target\")}: {m.get(\"Title\")}")
+          '
+
       - name: Run Checkov IaC security scan
+        id: checkov_iac
         uses: bridgecrewio/checkov-action@v12
         with:
           directory: terraform
           config_file: .checkov.yaml
-          output_format: cli
+          output_format: cli,json
+          output_file_path: console,checkov-results.json
           soft_fail: false
+
+      - name: Report Checkov findings on failure
+        if: failure() && steps.checkov_iac.outcome == 'failure'
+        run: |
+          python3 -c '
+          import json, pathlib
+          p = pathlib.Path("checkov-results.json")
+          if not p.exists():
+              print("::error::checkov-results.json not generated")
+          else:
+              data = json.loads(p.read_text())
+              blocks = data if isinstance(data, list) else [data]
+              for b in blocks:
+                  for f in b.get("results", {}).get("failed_checks", []):
+                      print(f"::error::{f.get(\"check_id\")} in {f.get(\"file_path\")}: {f.get(\"check_name\")} ({f.get(\"resource\")})")
+          '
 
   plan:
     name: Terraform Plan (${{ inputs.workspace || vars.TF_WORKSPACE || 'dev' }})
